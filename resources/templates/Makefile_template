@@ -1,0 +1,118 @@
+################################################################################
+#   Sega Dreamcast Project
+#
+#   Project name : [PROJECT_NAME]
+#   Created on   : [NOW]
+#
+#   This Makefile must be run from the DreamSDK environment, e.g.:
+#     dreamsdk-runner make [CONFIG=Debug|Release] [all|run|debug|clean|distclean]
+#   The Visual Studio Code tasks of this project do that for you.
+################################################################################
+
+PROJECT_NAME := [PROJECT_NAME]
+
+# Build configuration: Debug or Release
+CONFIG ?= Debug
+
+BIN_DIR := bin/$(CONFIG)
+OBJ_DIR := obj/$(CONFIG)
+TARGET  := $(BIN_DIR)/$(PROJECT_NAME).elf
+
+# Source files: all C/C++ files in the project root and in src/ (recursively)
+rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
+SOURCE_PATTERNS := *.c *.cpp *.cc *.cxx
+SOURCES := $(wildcard $(SOURCE_PATTERNS)) $(call rwildcard,src,$(SOURCE_PATTERNS))
+OBJECTS := $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(basename $(SOURCES))))
+EXTRA_OBJECTS :=
+
+# KallistiOS Ports include directories and libraries
+INCLUDES := [INCLUDES]
+LIBS := [LIBS]
+
+# Compiler flags
+CFLAGS := -Wall
+ifeq ($(CONFIG),Debug)
+  CFLAGS += -O0 -g -Wa,-g -Wl,-g -DDEBUG
+else ifeq ($(CONFIG),Release)
+  CFLAGS += -O2 -DRELEASE -DNDEBUG -DDBGLOG_DISABLED
+else
+  $(error Unknown CONFIG "$(CONFIG)", please use Debug or Release)
+endif
+CFLAGS += $(INCLUDES)
+CXXFLAGS := $(CFLAGS)
+DEPFLAGS = -MMD -MP -MF $(@:.o=.d)
+
+# Dreamcast Tool (dc-tool) arguments, configured with DreamSDK Manager
+LOADER_ARGS := -x $(TARGET)
+[IF ROMDISK]
+
+# Embedded resources (romdisk): files in the "romdisk" directory are
+# available in your program through the /rd mount point.
+ROMDISK_DIR   := romdisk
+ROMDISK_IMAGE := $(OBJ_DIR)/romdisk.img
+ROMDISK_OBJ   := $(OBJ_DIR)/romdisk.o
+EXTRA_OBJECTS += $(ROMDISK_OBJ)
+[ENDIF ROMDISK]
+[IF CDFS]
+
+# Virtual CD-ROM (CDFS redirection): files in the "cd_root" directory are
+# available in your program through the /cd mount point, using dc-tool.
+CD_ROOT_DIR := cd_root
+CD_ISO      := $(OBJ_DIR)/cd_root.iso
+LOADER_ARGS += -i $(CD_ISO)
+[ENDIF CDFS]
+
+.PHONY: all clean distclean run debug
+
+all: $(TARGET)[IF CDFS] $(CD_ISO)[ENDIF CDFS]
+
+$(TARGET): $(OBJECTS) $(EXTRA_OBJECTS)
+	@mkdir -p $(@D)
+	kos-c++ $(CFLAGS) -o $@ $(OBJECTS) $(EXTRA_OBJECTS) $(LIBS)
+
+$(OBJ_DIR)/%.o: %.c
+	@mkdir -p $(@D)
+	kos-cc $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/%.o: %.cpp
+	@mkdir -p $(@D)
+	kos-c++ $(CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/%.o: %.cc
+	@mkdir -p $(@D)
+	kos-c++ $(CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/%.o: %.cxx
+	@mkdir -p $(@D)
+	kos-c++ $(CXXFLAGS) $(DEPFLAGS) -c $< -o $@
+[IF ROMDISK]
+
+$(ROMDISK_IMAGE): $(ROMDISK_DIR) $(call rwildcard,$(ROMDISK_DIR),*)
+	@mkdir -p $(@D)
+	$(KOS_GENROMFS) -f $@ -d $(ROMDISK_DIR) -v -x .svn -x .git -x .gitkeep -x .keepme
+
+$(ROMDISK_OBJ): $(ROMDISK_IMAGE)
+	$(KOS_BASE)/utils/bin2o/bin2o $< romdisk $@
+[ENDIF ROMDISK]
+[IF CDFS]
+
+$(CD_ISO): $(CD_ROOT_DIR) $(call rwildcard,$(CD_ROOT_DIR),*)
+	@mkdir -p $(@D)
+	mkisofs -V CDFS -l -o $@ $(CD_ROOT_DIR)
+[ENDIF CDFS]
+
+# Send the program to the Dreamcast and run it
+run: all
+	dc-tool $(LOADER_ARGS)
+
+# Send the program to the Dreamcast and wait for the GNU Debugger (GDB)
+debug: all
+	dc-tool -g $(LOADER_ARGS)
+
+clean:
+	rm -rf $(BIN_DIR) $(OBJ_DIR)
+
+distclean:
+	rm -rf bin obj
+
+-include $(OBJECTS:.o=.d)

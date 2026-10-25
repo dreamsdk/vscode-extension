@@ -1,0 +1,67 @@
+{
+    "name": "dreamsdk",
+    "displayName": "DreamSDK",
+    "description": "Create Sega Dreamcast projects with DreamSDK (KallistiOS), with build, run and GDB debugging support.",
+    "version": "0.1.0",
+    "publisher": "dreamsdk",
+    "license": "GPL-3.0-or-later",
+    "icon": "resources/icon.png",
+    "homepage": "https://dreamsdk.org",
+    "engines": {
+        "vscode": "^1.85.0"
+    },
+    "categories": [
+        "Programming Languages",
+        "Debuggers",
+        "Other"
+    ],
+    "keywords": [
+        "dreamcast",
+        "kallistios",
+        "kos",
+        "dreamsdk",
+        "sega"
+    ],
+    "os": [
+        "win32"
+    ],
+    "extensionKind": [
+        "workspace"
+    ],
+    "main": "./extension.js",
+    "activationEvents": [],
+    "contributes": {
+        "commands": [
+            {
+                "command": "dreamsdk.newProject",
+                "title": "New Sega Dreamcast Project...",
+                "category": "DreamSDK"
+            }
+        ],
+        "menus": {
+            "file/newFile": [
+                {
+                    "command": "dreamsdk.newProject"
+                }
+            ]
+        },
+        "configuration": {
+            "title": "DreamSDK",
+            "properties": {
+                "dreamsdk.homeDir": {
+                    "type": "string",
+                    "default": "",
+                    "markdownDescription": "DreamSDK installation folder. Leave empty to use the `DREAMSDK_HOME` environment variable (or `C:\\DreamSDK`)."
+                },
+                "dreamsdk.defaultProjectLocation": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Folder proposed by default to create new projects in. Leave empty to use the last used folder."
+                }
+            }
+        }
+    },
+    "scripts": {
+        "test": "node --test"
+    }
+}

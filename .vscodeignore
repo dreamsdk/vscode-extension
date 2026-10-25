@@ -1,0 +1,7 @@
+.vscode/**
+test/**
+tools/**
+jsconfig.json
+*.vsix
+*.pdf
+*.zip
