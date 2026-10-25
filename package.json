@@ -29,12 +29,19 @@
         "workspace"
     ],
     "main": "./extension.js",
-    "activationEvents": [],
+    "activationEvents": [
+        "workspaceContains:.clangd"
+    ],
     "contributes": {
         "commands": [
             {
                 "command": "dreamsdk.newProject",
                 "title": "New Sega Dreamcast Project...",
+                "category": "DreamSDK"
+            },
+            {
+                "command": "dreamsdk.updateIntelliSense",
+                "title": "Update IntelliSense Configuration",
                 "category": "DreamSDK"
             }
         ],

@@ -12,7 +12,8 @@ The debugging setup follows the
 
 - Windows, with DreamSDK installed (`DREAMSDK_HOME` set, or the `dreamsdk.homeDir` setting).
 - The [C/C++ extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools)
-  from Microsoft, for IntelliSense and debugging.
+  from Microsoft, for IntelliSense and debugging. The wizard offers to install it if it's missing
+  (it's not a hard dependency, so the DreamSDK extension can be installed offline).
 - Dreamcast Tool (dc-tool) configured in DreamSDK Manager, to run and debug on a real Dreamcast.
 
 ## Creating a project
@@ -50,6 +51,19 @@ Code::Blocks. The output goes to `bin/<Config>/<name>.elf` and objects to `obj/<
 - **Run**: run the `Run on Dreamcast (Debug)` or `Run on Dreamcast (Release)` task.
 - **Debug**: press `F5`. The Debug build calls `gdb_init()` at startup, so put breakpoints
   after that line. Power on the Dreamcast with the dcload disc first.
+
+## Visual Studio Code forks (VSCodium...)
+
+The Microsoft C/C++ extension only works in Visual Studio Code. When the wizard runs in a
+fork (e.g. VSCodium), the project is generated for [clangd](https://open-vsx.org/extension/llvm-vs-code-extensions/vscode-clangd)
+(IntelliSense) and [Native Debug](https://open-vsx.org/extension/webfreak/debug) (debugging) instead:
+
+- `.clangd` configures clangd with the include directories and definitions of a real KallistiOS
+  build, retrieved from the `kos-cc`/`kos-c++` wrappers. clangd can't target the SH-4 CPU, so the
+  code is parsed for a generic 32-bit target. Run **DreamSDK: Update IntelliSense Configuration**
+  to regenerate it; this is done automatically when the toolchain changes (e.g. in DreamSDK Manager).
+- The **Debug on Dreamcast (dc-tool)** configuration attaches `sh-elf-gdb` to dc-tool, started by
+  the **Start GDB Server (dc-tool)** task.
 
 ## Development
 

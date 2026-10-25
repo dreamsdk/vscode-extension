@@ -104,6 +104,48 @@ test('C++ project without romdisk nor CDFS', () => {
   assert.doesNotMatch(makefile, /ROMDISK|CD_ISO/);
 });
 
+test('project for a Visual Studio Code fork (clangd, Native Debug)', () => {
+  const toolchain = {
+    cIncludeDirectories: ['C:/kos/include'],
+    cppIncludeDirectories: ['C:/kos/include'],
+    defines: [['__sh__', '1']],
+  };
+  const files = generateProjectFiles(sdkEnv, settings({ editor: 'fork', toolchain, selectedLibraries: [freetype] }));
+  assert.ok(!files.has('.vscode/c_cpp_properties.json'));
+  assert.match(files.get('.clangd'), /kos-ports\/include\/freetype2/);
+
+  assert.deepEqual(JSON.parse(files.get('.vscode/extensions.json')).recommendations,
+    ['llvm-vs-code-extensions.vscode-clangd', 'webfreak.debug']);
+
+  const launch = JSON.parse(files.get('.vscode/launch.json')).configurations[0];
+  assert.equal(launch.type, 'gdb');
+  assert.equal(launch.request, 'attach');
+  assert.equal(launch.target, 'localhost:2159');
+  assert.equal(launch.executable, '${workspaceFolder}/bin/Debug/hello.elf');
+
+  // The debug server task starts dc-tool and depends on the build
+  const tasks = JSON.parse(files.get('.vscode/tasks.json')).tasks;
+  const server = tasks.find((task) => task.label === launch.preLaunchTask);
+  assert.deepEqual(server.args, ['make', 'CONFIG=Debug', 'debug']);
+  assert.equal(server.isBackground, true);
+  assert.deepEqual(server.dependsOn, ['Build (Debug)']);
+});
+
+test('project for a fork without the KallistiOS settings has no .clangd', () => {
+  const files = generateProjectFiles(sdkEnv, settings({ editor: 'fork' }));
+  assert.ok(!files.has('.clangd'));
+});
+
+test('Visual Studio Code project uses the KallistiOS definitions when available', () => {
+  const toolchain = { cIncludeDirectories: ['x'], cppIncludeDirectories: ['x'], defines: [['_arch_dreamcast', '1'], ['__sh__', '']] };
+  const files = generateProjectFiles(sdkEnv, settings({ toolchain }));
+  const cpp = JSON.parse(files.get('.vscode/c_cpp_properties.json'));
+  assert.deepEqual(cpp.configurations[0].defines, ['_arch_dreamcast=1', '__sh__', 'DEBUG']);
+  assert.ok(!files.has('.clangd'));
+  const tasks = JSON.parse(files.get('.vscode/tasks.json')).tasks;
+  assert.ok(!tasks.some((task) => task.isBackground));
+});
+
 test('absolute paths are used when DREAMSDK_HOME is not the home folder', () => {
   const files = generateProjectFiles({ ...sdkEnv, homeFromEnv: false }, settings());
   const tasks = JSON.parse(files.get('.vscode/tasks.json'));

@@ -9,12 +9,31 @@ const path = require('path');
 const { substituteMacros, formatToday } = require('./template');
 const { generateLibraryInformation } = require('./libraries');
 const { toPortablePath } = require('./sdk');
+const { generateClangdConfiguration } = require('./intellisense');
 
 const RESOURCES_DIR = path.join(__dirname, '..', 'resources');
 const TEMPLATES_DIR = path.join(RESOURCES_DIR, 'templates');
 const STATIC_FILES_DIR = path.join(RESOURCES_DIR, 'files');
 
 const CONFIGURATIONS = ['Debug', 'Release'];
+
+/**
+ * Editors: Visual Studio Code (Microsoft) or a fork (e.g. VSCodium). The
+ * Microsoft C/C++ extension is only available in Visual Studio Code, so the
+ * projects for the forks use clangd (IntelliSense) and Native Debug instead.
+ */
+const Editor = Object.freeze({ MICROSOFT: 'microsoft', FORK: 'fork' });
+
+/** Extensions recommended for the generated projects, for each editor. */
+const RECOMMENDED_EXTENSIONS = Object.freeze({
+  [Editor.MICROSOFT]: [{ id: 'ms-vscode.cpptools', name: 'C/C++ (Microsoft)' }],
+  [Editor.FORK]: [
+    { id: 'llvm-vs-code-extensions.vscode-clangd', name: 'clangd' },
+    { id: 'webfreak.debug', name: 'Native Debug' },
+  ],
+});
+
+const DEBUG_SERVER_TASK = 'Start GDB Server (dc-tool)';
 
 /**
  * @typedef {object} ProjectSettings
@@ -24,6 +43,9 @@ const CONFIGURATIONS = ['Debug', 'Release'];
  * @property {boolean} useRomdisk            use embedded resources (romdisk)
  * @property {boolean} useVirtualCompactDisc use virtual CD-ROM (CDFS redirection)
  * @property {import('./libraries').KallistiLibrary[]} selectedLibraries
+ * @property {string} [editor]               see Editor (default: Microsoft)
+ * @property {import('./intellisense').ToolchainInformation} [toolchain]
+ *           KallistiOS build settings (from kos-cc), used for IntelliSense
  * @property {Date} [now]
  */
 
@@ -92,11 +114,26 @@ function generateProjectFiles(sdkEnv, settings) {
   }
 
   // Visual Studio Code configuration
+  const editor = settings.editor ?? Editor.MICROSOFT;
   const toJson = (/** @type {unknown} */ value) => JSON.stringify(value, null, 4) + '\n';
-  files.set('.vscode/tasks.json', toJson(generateTasks(sdkEnv)));
-  files.set('.vscode/launch.json', toJson(generateLaunch(sdkEnv, settings)));
-  files.set('.vscode/c_cpp_properties.json', toJson(generateCppProperties(sdkEnv, settings, libraryInformation)));
-  files.set('.vscode/extensions.json', toJson({ recommendations: ['ms-vscode.cpptools'] }));
+  files.set('.vscode/tasks.json', toJson(generateTasks(sdkEnv, editor)));
+  files.set('.vscode/launch.json', toJson(editor === Editor.FORK
+    ? generateNativeDebugLaunch(sdkEnv, settings)
+    : generateLaunch(sdkEnv, settings)));
+  files.set('.vscode/extensions.json', toJson({
+    recommendations: RECOMMENDED_EXTENSIONS[editor].map((extension) => extension.id),
+  }));
+  if (editor === Editor.FORK) {
+    // clangd needs the KallistiOS settings: the ".clangd" file can be created
+    // later with the "DreamSDK: Update IntelliSense Configuration" command
+    if (settings.toolchain) {
+      files.set('.clangd', generateClangdConfiguration(settings.toolchain,
+        libraryInformation.includeDirectories.map((dir) =>
+          path.join(sdkEnv.kosPortsDir, 'include', ...dir.split('/')).replace(/\\/g, '/'))));
+    }
+  } else {
+    files.set('.vscode/c_cpp_properties.json', toJson(generateCppProperties(sdkEnv, settings, libraryInformation)));
+  }
   files.set('.gitignore', 'bin/\nobj/\n');
 
   return files;
@@ -104,8 +141,9 @@ function generateProjectFiles(sdkEnv, settings) {
 
 /**
  * @param {import('./sdk').DreamSdkEnvironment} sdkEnv
+ * @param {string} editor
  */
-function generateTasks(sdkEnv) {
+function generateTasks(sdkEnv, editor) {
   const runner = toPortablePath(sdkEnv, sdkEnv.runner);
 
   /**
@@ -136,6 +174,51 @@ function generateTasks(sdkEnv) {
         presentation: { reveal: 'always', panel: 'dedicated', focus: true },
       })),
       task('Clean', ['distclean'], { problemMatcher: [] }),
+      // Native Debug doesn't start the GDB server: this background task does,
+      // and the debug session starts when dc-tool has opened the GDB port
+      // ("waiting for gdb client connection..." isn't flushed by dc-tool)
+      ...(editor === Editor.FORK ? [task(DEBUG_SERVER_TASK, ['CONFIG=Debug', 'debug'], {
+        dependsOn: ['Build (Debug)'],
+        isBackground: true,
+        problemMatcher: {
+          owner: 'dreamsdk-dc-tool',
+          pattern: { regexp: '^dc-tool: error: (.*)$', message: 1 },
+          background: {
+            activeBegins: true,
+            beginsPattern: 'dc-tool',
+            endsPattern: 'Starting a GDB server on port 2159|waiting for gdb client connection',
+          },
+        },
+        presentation: { reveal: 'always', panel: 'dedicated' },
+      })] : []),
+    ],
+  };
+}
+
+/**
+ * Debug configuration for Native Debug (Visual Studio Code forks), attaching
+ * the GNU Debugger to the GDB server offered by dc-tool.
+ * @param {import('./sdk').DreamSdkEnvironment} sdkEnv
+ * @param {ProjectSettings} settings
+ */
+function generateNativeDebugLaunch(sdkEnv, settings) {
+  return {
+    version: '0.2.0',
+    configurations: [
+      {
+        name: 'Debug on Dreamcast (dc-tool)',
+        type: 'gdb',
+        request: 'attach',
+        // Starts "dc-tool -g -x <program> [-i <iso>]" as configured in DreamSDK Manager
+        preLaunchTask: DEBUG_SERVER_TASK,
+        executable: `\${workspaceFolder}/bin/Debug/${settings.projectName}.elf`,
+        cwd: '${workspaceFolder}',
+        gdbpath: toPortablePath(sdkEnv, sdkEnv.gdb),
+        // We connect to the GDB server offered by dc-tool, NOT to the Dreamcast directly!
+        target: 'localhost:2159',
+        remote: true,
+        valuesFormatting: 'prettyPrinters',
+      },
     ],
   };
 }
@@ -190,7 +273,10 @@ function generateCppProperties(sdkEnv, settings, libraryInformation) {
     kosPorts('include'),
     ...libraryInformation.includeDirectories.map((dir) => kosPorts('include', ...dir.split('/'))),
   ];
-  const commonDefines = ['_arch_dreamcast', '_arch_sub_pristine'];
+  // The KallistiOS definitions come from kos-cc when available, like for clangd
+  const commonDefines = settings.toolchain
+    ? settings.toolchain.defines.map(([name, value]) => (value ? `${name}=${value}` : name))
+    : ['_arch_dreamcast', '_arch_sub_pristine', '__DREAMCAST__'];
   const configDefines = {
     Debug: ['DEBUG'],
     Release: ['RELEASE', 'NDEBUG', 'DBGLOG_DISABLED'],
@@ -231,4 +317,10 @@ function createProject(sdkEnv, settings) {
   return written;
 }
 
-module.exports = { createProject, generateProjectFiles, validateProjectName };
+module.exports = {
+  Editor,
+  RECOMMENDED_EXTENSIONS,
+  createProject,
+  generateProjectFiles,
+  validateProjectName,
+};
