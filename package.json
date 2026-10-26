@@ -1,7 +1,7 @@
 {
     "name": "dreamsdk",
     "displayName": "DreamSDK",
-    "description": "Create Sega Dreamcast projects with DreamSDK (KallistiOS), with build, run and GDB debugging support.",
+    "description": "Create Sega Dreamcast projects with DreamSDK with build, run and GDB debugging support.",
     "version": "0.1.0",
     "publisher": "dreamsdk",
     "license": "GPL-3.0-or-later",
