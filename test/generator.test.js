@@ -129,6 +129,13 @@ test('project for a Visual Studio Code fork (clangd, Native Debug)', () => {
   assert.deepEqual(server.args, ['make', 'CONFIG=Debug', 'debug']);
   assert.equal(server.isBackground, true);
   assert.deepEqual(server.dependsOn, ['Build (Debug)']);
+
+  // "$gcc" comes from the Microsoft C/C++ extension, not available in forks
+  const build = tasks.find((task) => task.label === 'Build (Debug)');
+  assert.ok(!JSON.stringify(tasks).includes('$gcc'));
+  const matcher = new RegExp(build.problemMatcher[0].pattern.regexp);
+  const match = matcher.exec('main.c:12:5: error: expected \';\' before \'}\' token');
+  assert.deepEqual(match.slice(1), ['main.c', '12', '5', 'error', 'expected \';\' before \'}\' token']);
 });
 
 test('project for a fork without the KallistiOS settings has no .clangd', () => {

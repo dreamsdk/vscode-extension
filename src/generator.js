@@ -139,6 +139,21 @@ function generateProjectFiles(sdkEnv, settings) {
   return files;
 }
 
+// GCC problem matcher. "$gcc" is contributed by the Microsoft C/C++ extension,
+// which isn't available in the forks, so it's defined inline (same definition)
+const GCC_PROBLEM_MATCHER = {
+  owner: 'cpp',
+  fileLocation: ['autoDetect', '${workspaceFolder}'],
+  pattern: {
+    regexp: '^(.*?):(\\d+):(\\d*):?\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$',
+    file: 1,
+    line: 2,
+    column: 3,
+    severity: 4,
+    message: 5,
+  },
+};
+
 /**
  * @param {import('./sdk').DreamSdkEnvironment} sdkEnv
  * @param {string} editor
@@ -157,7 +172,7 @@ function generateTasks(sdkEnv, editor) {
     command: runner,
     args: ['make', ...args],
     options: { cwd: '${workspaceFolder}' },
-    problemMatcher: ['$gcc'],
+    problemMatcher: [GCC_PROBLEM_MATCHER],
     ...extra,
   });
 
