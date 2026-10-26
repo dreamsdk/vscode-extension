@@ -139,6 +139,15 @@ function generateProjectFiles(sdkEnv, settings) {
   return files;
 }
 
+// dc-tool is ready for GDB when the program is executed on the Dreamcast
+// ("Sending execute command (...)...executing"). Don't use "Starting a GDB
+// server on port 2159": it's printed at startup, before dc-tool connects to the
+// Dreamcast. "waiting for gdb client connection..." isn't flushed by dc-tool.
+const DC_TOOL_READY_PATTERN = 'executing$';
+
+// dc-tool errors (not configured in DreamSDK Manager, Dreamcast unreachable...)
+const DC_TOOL_ERROR_PATTERN = '^(Error opening sockets|Dreamcast Tool \\(dc-tool\\) is not configured\\.|error .*)$';
+
 // GCC problem matcher. "$gcc" is contributed by the Microsoft C/C++ extension,
 // which isn't available in the forks, so it's defined inline (same definition)
 const GCC_PROBLEM_MATCHER = {
@@ -190,18 +199,18 @@ function generateTasks(sdkEnv, editor) {
       })),
       task('Clean', ['distclean'], { problemMatcher: [] }),
       // Native Debug doesn't start the GDB server: this background task does,
-      // and the debug session starts when dc-tool has opened the GDB port
-      // ("waiting for gdb client connection..." isn't flushed by dc-tool)
+      // and the debug session starts when the program is executed on the
+      // Dreamcast. If dc-tool fails, the task ends with an error instead.
       ...(editor === Editor.FORK ? [task(DEBUG_SERVER_TASK, ['CONFIG=Debug', 'debug'], {
         dependsOn: ['Build (Debug)'],
         isBackground: true,
         problemMatcher: {
           owner: 'dreamsdk-dc-tool',
-          pattern: { regexp: '^dc-tool: error: (.*)$', message: 1 },
+          pattern: { regexp: DC_TOOL_ERROR_PATTERN, message: 1 },
           background: {
             activeBegins: true,
             beginsPattern: 'dc-tool',
-            endsPattern: 'Starting a GDB server on port 2159|waiting for gdb client connection',
+            endsPattern: DC_TOOL_READY_PATTERN,
           },
         },
         presentation: { reveal: 'always', panel: 'dedicated' },
@@ -260,6 +269,7 @@ function generateLaunch(sdkEnv, settings) {
         // Starts "dc-tool -g -x <program> [-i <iso>]" as configured in DreamSDK Manager
         debugServerPath: toPortablePath(sdkEnv, sdkEnv.runner),
         debugServerArgs: 'make -C ${workspaceFolder} CONFIG=Debug debug',
+        serverStarted: DC_TOOL_READY_PATTERN,
         serverLaunchTimeout: 120000,
         filterStdout: false,
         stopAtEntry: false,

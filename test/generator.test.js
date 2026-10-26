@@ -130,6 +130,16 @@ test('project for a Visual Studio Code fork (clangd, Native Debug)', () => {
   assert.equal(server.isBackground, true);
   assert.deepEqual(server.dependsOn, ['Build (Debug)']);
 
+  // The debug session starts when the program is executed, not at dc-tool startup
+  const ready = new RegExp(server.problemMatcher.background.endsPattern);
+  assert.ok(ready.test('Sending execute command (0x8c010000, console=1, cdfsredir=0)...executing'));
+  assert.ok(!ready.test('Starting a GDB server on port 2159'));
+  assert.ok(!ready.test('Executing at <0x8c010000>'));
+  const error = new RegExp(server.problemMatcher.pattern.regexp);
+  assert.ok(error.test('Error opening sockets'));
+  assert.ok(error.test('Dreamcast Tool (dc-tool) is not configured.'));
+  assert.ok(!error.test('Console enabled'));
+
   // "$gcc" comes from the Microsoft C/C++ extension, not available in forks
   const build = tasks.find((task) => task.label === 'Build (Debug)');
   assert.ok(!JSON.stringify(tasks).includes('$gcc'));
