@@ -74,7 +74,8 @@ dependencies.
 - Test it: `npm test`, or without Node.js installed, use the Node.js runtime bundled with Visual Studio Code:
   `set ELECTRON_RUN_AS_NODE=1 && "C:\Program Files\Microsoft VS Code\Code.exe" --test test\template.test.js test\libraries.test.js test\generator.test.js`
 - Package it: `powershell -ExecutionPolicy Bypass -File tools\package.ps1 [-OutputDirectory <dir>]`
-  produces `dreamsdk-<version>.vsix` without Node.js (`npx @vscode/vsce package` works too).
+  produces `dreamsdk-<version>.vsix`, with the official client (`npx @vscode/vsce package`) if Node.js
+  is installed, or without Node.js otherwise (`-NoVsce` forces the latter).
   The extension is only distributed with DreamSDK, not on a marketplace.
 
 ## License

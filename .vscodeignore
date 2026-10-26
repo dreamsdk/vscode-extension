@@ -5,3 +5,6 @@ jsconfig.json
 *.vsix
 *.pdf
 *.zip
+docs/**
+rsrc/**
+.gitignore

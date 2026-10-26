@@ -1,12 +1,16 @@
 <#
 .SYNOPSIS
-    Packages the DreamSDK extension as a .vsix file, without Node.js/vsce.
+    Packages the DreamSDK extension as a .vsix file, with or without Node.js/vsce.
 
 .DESCRIPTION
-    A .vsix is a zip file containing the extension in "extension/", plus an
-    "extension.vsixmanifest" and a "[Content_Types].xml" file. This script
-    produces the same layout as "vsce package", for side-loading only (the
-    extension isn't published on any marketplace).
+    If Node.js is installed (npx found in the PATH), the official client is
+    used ("npx @vscode/vsce package", files filtered by ".vscodeignore").
+
+    Otherwise, the .vsix is built directly: it is a zip file containing the
+    extension in "extension/", plus an "extension.vsixmanifest" and a
+    "[Content_Types].xml" file. This produces the same layout as
+    "vsce package", for side-loading only (the extension isn't published on
+    any marketplace).
 
     Works with Windows PowerShell 5.1 (.NET Framework 4.5+).
 
@@ -17,12 +21,16 @@
     Full path of the .vsix to write, instead of "<OutputDirectory>\<name>-<version>.vsix"
     (e.g. "...\packages\ide\vscode\dreamsdk.vsix" for the DreamSDK Setup).
 
+.PARAMETER NoVsce
+    Always use the built-in packager, even if Node.js is installed.
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\package.ps1
 #>
 param(
     [string] $OutputDirectory,
-    [string] $OutputFile
+    [string] $OutputFile,
+    [switch] $NoVsce
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,6 +45,21 @@ $vsixPath = Join-Path $OutputDirectory ("{0}-{1}.vsix" -f $manifest.name, $manif
 if ($OutputFile) {
     $vsixPath = [System.IO.Path]::GetFullPath($OutputFile)
     New-Item -ItemType Directory -Force (Split-Path -Parent $vsixPath) | Out-Null
+}
+
+# Official client, if Node.js is installed
+$npx = Get-Command 'npx.cmd', 'npx' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($npx -and -not $NoVsce) {
+    Write-Host "Node.js detected, packaging with @vscode/vsce..."
+    Push-Location $root
+    try {
+        & $npx.Source --yes '@vscode/vsce' package --no-dependencies --allow-missing-repository --out $vsixPath
+        if ($LASTEXITCODE -ne 0) { throw "vsce failed (exit code $LASTEXITCODE)" }
+    } finally {
+        Pop-Location
+    }
+    Write-Host "Packaged: $vsixPath"
+    return
 }
 
 # Files of the extension (relative to $root), i.e. everything needed at runtime
