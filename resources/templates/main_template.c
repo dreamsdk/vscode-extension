@@ -30,7 +30,11 @@
 
 #ifdef DEBUG
 #include <kos/dbgio.h>
-#include <arch/gdb.h>
+#if __has_include(<dc/gdb.h>)
+#include <dc/gdb.h>
+#else
+#include <arch/gdb.h> /* Older KallistiOS versions */
+#endif
 #endif
 
 /* These macros tell KOS how to initialize itself. All of this initialization

@@ -26,7 +26,8 @@ fork (e.g. VSCodium), the project is generated for [clangd](https://open-vsx.org
   code is parsed for a generic 32-bit target. Run **DreamSDK: Update IntelliSense Configuration**
   to regenerate it; this is done automatically when the toolchain changes (e.g. in DreamSDK Manager).
 - The **Debug on Dreamcast (dc-tool)** configuration attaches `sh-elf-gdb` to dc-tool, started by
-  the **Start GDB Server (dc-tool)** task.
+  the **Start GDB Server (dc-tool)** task. The extension ends the session when the program ends,
+  as Native Debug doesn't do it.
 
 ## Creating a project
 

@@ -30,7 +30,8 @@
     ],
     "main": "./extension.js",
     "activationEvents": [
-        "workspaceContains:.clangd"
+        "workspaceContains:.clangd",
+        "onDebugResolve:gdb"
     ],
     "contributes": {
         "commands": [

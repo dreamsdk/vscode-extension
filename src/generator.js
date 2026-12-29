@@ -33,6 +33,9 @@ const RECOMMENDED_EXTENSIONS = Object.freeze({
   ],
 });
 
+// GDB server offered by dc-tool
+const GDB_SERVER_ADDRESS = 'localhost:2159';
+
 const DEBUG_SERVER_TASK = 'Start GDB Server (dc-tool)';
 
 /**
@@ -239,7 +242,7 @@ function generateNativeDebugLaunch(sdkEnv, settings) {
         cwd: '${workspaceFolder}',
         gdbpath: toPortablePath(sdkEnv, sdkEnv.gdb),
         // We connect to the GDB server offered by dc-tool, NOT to the Dreamcast directly!
-        target: 'localhost:2159',
+        target: GDB_SERVER_ADDRESS,
         remote: true,
         valuesFormatting: 'prettyPrinters',
       },
@@ -265,7 +268,7 @@ function generateLaunch(sdkEnv, settings) {
         MIMode: 'gdb',
         miDebuggerPath: toPortablePath(sdkEnv, sdkEnv.gdb),
         // We connect to the GDB server offered by dc-tool, NOT to the Dreamcast directly!
-        miDebuggerServerAddress: 'localhost:2159',
+        miDebuggerServerAddress: GDB_SERVER_ADDRESS,
         // Starts "dc-tool -g -x <program> [-i <iso>]" as configured in DreamSDK Manager
         debugServerPath: toPortablePath(sdkEnv, sdkEnv.runner),
         debugServerArgs: 'make -C ${workspaceFolder} CONFIG=Debug debug',
@@ -344,6 +347,7 @@ function createProject(sdkEnv, settings) {
 
 module.exports = {
   Editor,
+  GDB_SERVER_ADDRESS,
   RECOMMENDED_EXTENSIONS,
   createProject,
   generateProjectFiles,
